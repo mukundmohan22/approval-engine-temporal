@@ -52,6 +52,17 @@ export class TaskRepository {
     return result.rows;
   }
 
+  async findPastByUser(userId: string) {
+    const result = await db.query(
+      `SELECT *
+       FROM approval_tasks
+       WHERE approver_id = $1 AND status <> 'PENDING'
+       ORDER BY COALESCE(completed_at, created_at) DESC`,
+      [userId]
+    );
+    return result.rows;
+  }
+
   async getTaskById(taskId: string) {
     const result = await db.query('SELECT * FROM approval_tasks WHERE id = $1 LIMIT 1', [taskId]);
     return result.rows[0] ?? null;

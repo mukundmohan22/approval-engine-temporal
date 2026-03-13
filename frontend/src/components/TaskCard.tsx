@@ -35,6 +35,7 @@ export function TaskCard({ task, currentUserId, onAction }: Props) {
         <span className="pill">Pending human action</span>
       </div>
       <p>Created {new Date(task.created_at).toLocaleString()}</p>
+      <p className="mono">Approver {task.approver_role ?? task.approver_id}</p>
       <textarea
         placeholder="Optional approval comment"
         value={comment}

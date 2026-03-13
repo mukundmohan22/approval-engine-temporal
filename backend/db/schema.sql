@@ -32,6 +32,18 @@ CREATE TABLE IF NOT EXISTS rules (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+DELETE FROM rules r
+USING rules duplicate
+WHERE r.ctid < duplicate.ctid
+  AND r.workflow_key = duplicate.workflow_key
+  AND r.priority = duplicate.priority
+  AND r.condition_expression = duplicate.condition_expression
+  AND r.action_type = duplicate.action_type
+  AND r.action_config = duplicate.action_config;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_rules_unique_definition
+  ON rules (workflow_key, priority, condition_expression, action_type, action_config);
+
 CREATE TABLE IF NOT EXISTS workflow_instances (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   workflow_id UUID REFERENCES workflows(id),
@@ -108,9 +120,30 @@ VALUES (
 )
 ON CONFLICT (key) DO NOTHING;
 
+INSERT INTO workflows (key, name, version, definition)
+VALUES (
+  'travel_approval',
+  'Travel Approval',
+  1,
+  '{
+    "stages": [
+      { "key": "manager_review", "type": "approval", "approvalMode": "ANY", "approverSource": { "type": "role", "value": "manager" } },
+      { "key": "finance_review", "type": "approval", "approvalMode": "ANY", "approverSource": { "type": "role", "value": "finance" } }
+    ]
+  }'::jsonb
+)
+ON CONFLICT (key) DO NOTHING;
+
 INSERT INTO rules (workflow_key, priority, condition_expression, action_type, action_config)
 VALUES
   ('purchase_approval', 10, 'amount < 10000', 'AUTO_APPROVE', '{"reason":"Below manager threshold"}'::jsonb),
   ('purchase_approval', 20, 'amount >= 10000', 'ADD_STAGE', '{"stageKey":"manager_review","approver":"manager"}'::jsonb),
   ('purchase_approval', 30, 'amount >= 100000', 'ADD_STAGE', '{"stageKey":"finance_review","approver":"finance"}'::jsonb)
-ON CONFLICT DO NOTHING;
+ON CONFLICT (workflow_key, priority, condition_expression, action_type, action_config) DO NOTHING;
+
+INSERT INTO rules (workflow_key, priority, condition_expression, action_type, action_config)
+VALUES
+  ('travel_approval', 10, 'amount < 5000', 'ADD_STAGE', '{"stageKey":"manager_review","approver":"manager"}'::jsonb),
+  ('travel_approval', 20, 'amount >= 5000', 'ADD_STAGE', '{"stageKey":"manager_review","approver":"manager"}'::jsonb),
+  ('travel_approval', 30, 'amount >= 15000', 'ADD_STAGE', '{"stageKey":"finance_review","approver":"finance"}'::jsonb)
+ON CONFLICT (workflow_key, priority, condition_expression, action_type, action_config) DO NOTHING;

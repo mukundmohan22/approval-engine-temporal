@@ -9,6 +9,11 @@ const startSchema = z.object({
   payload: z.record(z.any())
 });
 
+const listInstancesSchema = z.object({
+  requesterId: z.string().uuid().optional(),
+  view: z.enum(['active', 'all']).default('active')
+});
+
 export class WorkflowController {
   constructor(
     private readonly requestService = new RequestService(),
@@ -29,5 +34,24 @@ export class WorkflowController {
     }
 
     res.json(workflow);
+  };
+
+  listInstances = async (req: Request, res: Response) => {
+    const query = listInstancesSchema.parse({
+      requesterId: req.query.requesterId,
+      view: req.query.view ?? 'active'
+    });
+
+    const statuses =
+      query.view === 'active'
+        ? ['PENDING', 'IN_PROGRESS', 'ESCALATED']
+        : undefined;
+
+    const workflows = await this.workflowRepository.listInstances({
+      requesterId: query.requesterId,
+      statuses
+    });
+
+    res.json(workflows);
   };
 }

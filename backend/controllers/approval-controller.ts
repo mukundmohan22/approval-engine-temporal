@@ -10,6 +10,11 @@ const decisionSchema = z.object({
   comments: z.string().optional()
 });
 
+const taskQuerySchema = z.object({
+  userId: z.string().uuid(),
+  view: z.enum(['pending', 'history', 'all']).default('pending')
+});
+
 export class ApprovalController {
   constructor(
     private readonly taskRepository = new TaskRepository(),
@@ -30,8 +35,21 @@ export class ApprovalController {
   };
 
   listTasks = async (req: Request, res: Response) => {
-    const userId = z.string().uuid().parse(req.query.userId);
-    const tasks = await this.taskRepository.findPendingByUser(userId);
+    const query = taskQuerySchema.parse({
+      userId: req.query.userId,
+      view: req.query.view ?? 'pending'
+    });
+
+    const tasks =
+      query.view === 'history'
+        ? await this.taskRepository.findPastByUser(query.userId)
+        : query.view === 'all'
+          ? [
+              ...(await this.taskRepository.findPendingByUser(query.userId)),
+              ...(await this.taskRepository.findPastByUser(query.userId))
+            ]
+          : await this.taskRepository.findPendingByUser(query.userId);
+
     res.json(tasks);
   };
 

@@ -1,12 +1,37 @@
 import { db } from './db.js';
 
 export class WorkflowRepository {
+  async listActiveWorkflows() {
+    const result = await db.query(
+      `SELECT id, key, name, version, definition, created_at, updated_at
+       FROM workflows
+       WHERE is_active = TRUE
+       ORDER BY name ASC`
+    );
+    return result.rows;
+  }
+
   async getDefinitionByKey(workflowKey: string) {
     const result = await db.query(
       'SELECT id, key, name, version, definition FROM workflows WHERE key = $1 AND is_active = TRUE LIMIT 1',
       [workflowKey]
     );
     return result.rows[0] ?? null;
+  }
+
+  async createWorkflow(params: {
+    key: string;
+    name: string;
+    version?: number;
+    definition: Record<string, unknown>;
+  }) {
+    const result = await db.query(
+      `INSERT INTO workflows (key, name, version, definition)
+       VALUES ($1::varchar, $2::varchar, $3::int, $4::jsonb)
+       RETURNING id, key, name, version, definition, is_active, created_at, updated_at`,
+      [params.key, params.name, params.version ?? 1, params.definition]
+    );
+    return result.rows[0];
   }
 
   async createInstance(params: {
@@ -78,6 +103,8 @@ export class WorkflowRepository {
   async getWorkflowDetails(instanceId: string) {
     const result = await db.query(
       `SELECT wi.*,
+              w.name AS workflow_name,
+              w.definition AS workflow_definition,
               COALESCE(
                 json_agg(
                   json_build_object(
@@ -94,11 +121,50 @@ export class WorkflowRepository {
                 '[]'::json
               ) AS tasks
        FROM workflow_instances wi
+       LEFT JOIN workflows w ON w.id = wi.workflow_id
        LEFT JOIN approval_tasks t ON t.workflow_instance_id = wi.id
        WHERE wi.id = $1
-       GROUP BY wi.id`,
+       GROUP BY wi.id, w.name, w.definition`,
       [instanceId]
     );
     return result.rows[0] ?? null;
+  }
+
+  async listInstances(params: {
+    requesterId?: string;
+    statuses?: string[];
+  }) {
+    const values: Array<string | string[]> = [];
+    const conditions: string[] = [];
+
+    if (params.requesterId) {
+      values.push(params.requesterId);
+      conditions.push(`wi.requester_id = $${values.length}::uuid`);
+    }
+
+    if (params.statuses && params.statuses.length > 0) {
+      values.push(params.statuses);
+      conditions.push(`wi.status = ANY($${values.length}::varchar[])`);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const result = await db.query(
+      `SELECT wi.id,
+              wi.workflow_key,
+              wi.status,
+              wi.current_stage,
+              wi.request_payload,
+              wi.started_at,
+              wi.completed_at,
+              wi.requester_id,
+              w.name AS workflow_name
+       FROM workflow_instances wi
+       LEFT JOIN workflows w ON w.id = wi.workflow_id
+       ${whereClause}
+       ORDER BY wi.started_at DESC`,
+      values
+    );
+    return result.rows;
   }
 }

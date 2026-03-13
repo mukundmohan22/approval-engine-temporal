@@ -110,6 +110,22 @@ This single command:
 - applies [schema.sql](/Users/mukundmohan/iCloud%20Drive%20%28Archive%29/Documents/Developer/approval-engine/backend/db/schema.sql) automatically
 - starts the Express API and Temporal worker inside the same backend container
 
+### Docker Watch
+
+For development with automatic container updates on file change:
+
+```bash
+cd "/Users/mukundmohan/iCloud Drive (Archive)/Documents/Developer/approval-engine"
+docker compose up --build
+docker compose watch
+```
+
+Watch behavior:
+
+- backend source files are synced into the running container and picked up by the in-container `tsx watch` process
+- backend dependency or Dockerfile changes trigger a backend image rebuild
+- frontend source and config changes trigger a frontend image rebuild because the frontend is served as static files through Nginx
+
 ### Service Endpoints
 
 - Frontend: `http://localhost:3000`

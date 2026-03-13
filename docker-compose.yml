@@ -73,6 +73,40 @@ services:
       FRONTEND_URL: http://localhost:3000
     ports:
       - "4000:4000"
+    develop:
+      watch:
+        - action: sync
+          path: ./backend/src
+          target: /app/src
+        - action: sync
+          path: ./backend/controllers
+          target: /app/controllers
+        - action: sync
+          path: ./backend/repositories
+          target: /app/repositories
+        - action: sync
+          path: ./backend/services
+          target: /app/services
+        - action: sync
+          path: ./backend/routes
+          target: /app/routes
+        - action: sync
+          path: ./backend/models
+          target: /app/models
+        - action: sync
+          path: ./backend/config
+          target: /app/config
+        - action: sync
+          path: ./backend/temporal
+          target: /app/temporal
+        - action: rebuild
+          path: ./backend/package.json
+        - action: rebuild
+          path: ./backend/package-lock.json
+        - action: rebuild
+          path: ./backend/tsconfig.json
+        - action: rebuild
+          path: ./backend/Dockerfile
 
   frontend:
     build:
@@ -81,6 +115,24 @@ services:
       - backend
     ports:
       - "3000:80"
+    develop:
+      watch:
+        - action: rebuild
+          path: ./frontend/src
+        - action: rebuild
+          path: ./frontend/index.html
+        - action: rebuild
+          path: ./frontend/package.json
+        - action: rebuild
+          path: ./frontend/package-lock.json
+        - action: rebuild
+          path: ./frontend/tsconfig.json
+        - action: rebuild
+          path: ./frontend/vite.config.ts
+        - action: rebuild
+          path: ./frontend/nginx.conf
+        - action: rebuild
+          path: ./frontend/Dockerfile
 
 volumes:
   postgres_data:
